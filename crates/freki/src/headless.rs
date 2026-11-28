@@ -61,6 +61,8 @@ run:
                           effects and music (SOUND, SOU_TRN)
   --sgb-hardware          with --sgb-rom: run its whole SNES program on an emulated SNES
                           (for games that upload SNES code: Space Invaders' arcade mode)
+  --sgb-intro             with --sgb-rom: start with the SGB's startup animation (as
+                          --sgb-hardware always does)
   --patch FILE            apply this IPS or BPS patch (default: ROM.bps or ROM.ips if present)
   --sav FILE              load this battery save (never written back; see --write-sav)
   --off DURATION          with --sav: the Game Boy was off this long, so a cartridge
@@ -142,6 +144,7 @@ struct Options {
     camera: Option<PathBuf>,
     sgb_rom: Option<PathBuf>,
     sgb_hardware: bool,
+    sgb_intro: bool,
     write_sav: Option<PathBuf>,
 }
 
@@ -279,6 +282,7 @@ fn parse_args(args: &[String]) -> Result<Option<Options>, String> {
             "--camera" => o.camera = Some(value(arg)?.into()),
             "--sgb-rom" => o.sgb_rom = Some(value(arg)?.into()),
             "--sgb-hardware" => o.sgb_hardware = true,
+            "--sgb-intro" => o.sgb_intro = true,
             "--write-sav" => o.write_sav = Some(value(arg)?.into()),
             a if a.starts_with('-') => return Err(format!("unknown option {a}")),
             _ if o.rom.is_none() => o.rom = Some(arg.into()),
@@ -395,8 +399,9 @@ fn run(o: &Options) -> Result<i32, Box<dyn Error>> {
     if let Some(path) = &o.sgb_rom {
         start.sgb_rom = Some(settings::read_sgb_rom(path)?);
         start.sgb_hardware = o.sgb_hardware;
-    } else if o.sgb_hardware {
-        return Err("--sgb-hardware needs --sgb-rom".into());
+        start.sgb_intro = o.sgb_intro;
+    } else if o.sgb_hardware || o.sgb_intro {
+        return Err("--sgb-hardware and --sgb-intro need --sgb-rom".into());
     }
     if let Some(path) = &o.boot {
         let bytes = fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;

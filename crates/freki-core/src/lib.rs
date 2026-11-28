@@ -263,6 +263,10 @@ impl GameBoy {
         // A Super Game Boy whose SNES side runs as hardware holds the Game Boy in reset
         // until its SNES program lets it go.
         if let Some(lle) = self.bus.sgb.as_mut().and_then(|s| s.lle.as_mut()) {
+            if lle.intro_over() {
+                self.end_sgb_intro();
+                return self.step();
+            }
             if lle.take_gb_reset() {
                 self.restart_for_sgb();
             }
@@ -534,6 +538,34 @@ impl GameBoy {
             self.set_audio_sample_rate(rate);
         }
         Ok(())
+    }
+
+    /// Plays the Super Game Boy's startup animation by running the SGB cartridge's SNES
+    /// program (`sfc`, as for [`GameBoy::set_sgb_snes_rom`]) until it lets the Game Boy
+    /// start; then the built-in model takes over. Not for other models.
+    pub fn play_sgb_intro(&mut self, sfc: &[u8]) -> Result<(), String> {
+        self.set_sgb_snes_rom(sfc)?;
+        if let Some(lle) = self.bus.sgb.as_mut().and_then(|s| s.lle.as_mut()) {
+            lle.set_intro_only();
+        }
+        Ok(())
+    }
+
+    /// The startup animation is over: drops the SNES side, keeping the border it shows, and
+    /// the sound goes back to the Game Boy's own clock.
+    fn end_sgb_intro(&mut self) {
+        let rate = self.bus.apu.sample_rate().map(|rate| {
+            (u64::from(rate) * u64::from(self.clock_hz()) / u64::from(CLOCK_HZ)) as u32
+        });
+        if let Some(sgb) = self.bus.sgb.as_mut()
+            && let Some(lle) = sgb.lle.take()
+        {
+            // The picture now shows the SGB program's default border.
+            sgb.set_default_border(lle.snes.bus.ppu.frame.clone());
+        }
+        if let Some(rate) = rate {
+            self.set_audio_sample_rate(rate);
+        }
     }
 
     /// Address of the next instruction to execute.

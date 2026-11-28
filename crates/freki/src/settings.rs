@@ -29,7 +29,8 @@ pub struct Settings {
     pub sgb_rom_path: Option<PathBuf>,
     /// Run the SGB ROM's SNES program as hardware (Space Invaders' arcade mode needs it).
     pub sgb_hardware: bool,
-    /// Whether games start with the boot ROM (of the console they run on).
+    /// Whether games start with the boot ROM (of the console they run on); on the Super
+    /// Game Boy, with its startup animation (needs `sgb_rom_path`).
     pub use_boot_rom: bool,
     pub palette: Palette,
     /// Window scale (the window size itself is restored by eframe).
@@ -193,6 +194,7 @@ impl Settings {
             cgb_boot_rom,
             sgb_rom,
             sgb_hardware: self.sgb_hardware,
+            sgb_intro: self.use_boot_rom,
         };
         (start, problems)
     }

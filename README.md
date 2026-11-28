@@ -275,8 +275,8 @@ games with Super Game Boy features on an SGB, and everything else on a Game Boy.
 Color** also runs original Game Boy games on a GBC, in colour as on the real thing. **Super
 Game Boy** also runs games made for both the GBC and the SGB (such as Dragon Warrior Monsters)
 with their SGB border; the window grows to the SGB's 256×224 picture. Games without SGB
-features get a plain border in the SGB's default colours. The SGB's own boot ROM is not
-emulated.
+features get a plain border in the SGB's default colours, or with the startup animation
+(below) the SGB's own Game Boy border.
 
 **Super Game Boy sound.** Some SGB games play sound effects (applause, explosions, wind, …)
 or their own music on the SNES's sound chip, through the `SOUND` and `SOU_TRN` commands.
@@ -310,7 +310,10 @@ By default games start in the state the boot ROM leaves behind. For the logo ani
 sound, choose your own boot ROM dumps under **Emulation → Boot ROM → Choose file…**: the
 256-byte Game Boy and the 2304-byte Game Boy Color boot ROM. They are Nintendo's code and
 not included. The GBC boot ROM also picks the colours for original Game Boy games; without
-it they are shown in grey.
+it they are shown in grey. With the Super Game Boy sound ROM chosen (above), **Run boot ROM
+at start** also plays the Super Game Boy's startup animation and jingle: freki runs the
+SGB's SNES program until it lets the game start (about 7 seconds), and keeps its Game Boy
+border until the game sends its own. Headless mode: `--sgb-intro`.
 
 </details>
 
@@ -429,7 +432,8 @@ sound. It can press buttons at given frames, stop at breakpoints or watchpoints,
 every instruction. At the end it can run console commands, print the serial output, and
 save a screenshot, a save state or the battery save, and a Game Boy Printer can save what
 the game prints. The Game Boy Camera can see a picture (`--camera`), and Super Game Boy
-games get their SGB sound with `--sgb-rom` (and the SGB as hardware with `--sgb-hardware`). A battery save can be
+games get their SGB sound with `--sgb-rom` (the startup animation with `--sgb-intro`, the
+SGB as hardware with `--sgb-hardware`). A battery save can be
 loaded as if the Game Boy had been off for a while, so the cartridge clock catches up, and a
 second game can run on a link cable. `freki --headless --help` lists the options.
 

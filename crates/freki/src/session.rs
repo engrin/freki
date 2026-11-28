@@ -29,6 +29,9 @@ pub struct Start {
     /// Run that ROM's whole SNES program on an emulated SNES (the SGB as hardware)
     /// instead of only its sound engine.
     pub sgb_hardware: bool,
+    /// With `sgb_rom` but not `sgb_hardware`: start with the SGB's startup animation (its
+    /// SNES program runs until it lets the Game Boy go).
+    pub sgb_intro: bool,
 }
 
 /// A machine with `rom` inserted: started by the console's boot ROM if there is one,
@@ -38,7 +41,8 @@ pub fn power_on(rom: Vec<u8>, start: &Start) -> Result<GameBoy, CartridgeError> 
     let boot_rom = match model {
         Model::Dmg => &start.dmg_boot_rom,
         Model::Cgb => &start.cgb_boot_rom,
-        // The SGB's own boot ROM is not supported: start in its post-boot state.
+        // The SGB's Game Boy boot ROM is not supported: start in its post-boot state (its
+        // startup animation comes from the SNES side, see `sgb_intro`).
         Model::Sgb => &None,
     };
     let mut gb = match boot_rom {
@@ -52,7 +56,11 @@ pub fn power_on(rom: Vec<u8>, start: &Start) -> Result<GameBoy, CartridgeError> 
         let _ = if start.sgb_hardware {
             gb.set_sgb_snes_rom(sgb_rom)
         } else {
-            gb.set_sgb_sound_rom(sgb_rom)
+            let sound = gb.set_sgb_sound_rom(sgb_rom);
+            if start.sgb_intro {
+                let _ = gb.play_sgb_intro(sgb_rom);
+            }
+            sound
         };
     }
     Ok(gb)

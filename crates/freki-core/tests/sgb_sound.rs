@@ -98,3 +98,57 @@ fn donkey_kong_uses_the_sgb_sound() {
     eprintln!("frame {frame}: largest SNES contribution {extra}");
     assert!(extra > 0.02, "Donkey Kong's SGB sounds are heard: {extra}");
 }
+
+/// The SGB's startup animation (its SNES program, with the jingle) plays while the Game
+/// Boy waits, then the game starts on the built-in model, inside the SGB's default border
+/// and with the sound back on the Game Boy's clock.
+#[test]
+fn startup_animation_plays_before_the_game() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (Some(sfc), Ok(rom)) = (
+        sgb_rom(),
+        std::fs::read(root.join("roms/Donkey Kong (World) (Rev 1) (SGB Enhanced).gb")),
+    ) else {
+        eprintln!("no SGB ROM or Donkey Kong: skipped");
+        return;
+    };
+    let mut gb = freki_core::GameBoy::with_model(rom, freki_core::Model::Sgb).unwrap();
+    gb.set_audio_sample_rate(48_000);
+    gb.set_sgb_sound_rom(&sfc).unwrap();
+    gb.play_sgb_intro(&sfc).unwrap();
+    let mut loudest = 0.0f32;
+    let mut frames = 0;
+    while gb.sgb_snes().is_some() {
+        assert!(frames < 900, "the animation ends");
+        assert_eq!(gb.pc(), 0x100, "the game waits for the animation");
+        gb.run_frame().unwrap();
+        let mut audio = Vec::new();
+        gb.drain_audio(&mut audio);
+        loudest = audio.iter().fold(loudest, |p, s| p.max(s.abs()));
+        frames += 1;
+    }
+    eprintln!("animation: {frames} frames, loudest {loudest}");
+    assert!(frames > 300, "a whole animation: {frames} frames");
+    assert!(loudest > 0.05, "the jingle is heard: {loudest}");
+    let mut audio = Vec::new();
+    for _ in 0..10 {
+        gb.run_frame().unwrap();
+    }
+    assert_ne!(gb.pc(), 0x100, "the game runs");
+    // 48 kHz at the Game Boy's own frame rate (about 59.7 per second): about 804 a frame.
+    gb.drain_audio(&mut audio);
+    audio.clear();
+    gb.run_frame().unwrap();
+    gb.drain_audio(&mut audio);
+    let samples = audio.len() / 2;
+    assert!((800..=808).contains(&samples), "{samples} samples a frame");
+    // The SGB's grey default border, from the SNES picture, not the plain colour.
+    let freki_core::Screen::Sgb(picture) = gb.screen() else {
+        panic!("an SGB picture");
+    };
+    assert_ne!(
+        picture[8 * 256 + 8],
+        picture[40 * 256 + 48],
+        "a border around the screen"
+    );
+}

@@ -1834,12 +1834,18 @@ impl FrekiApp {
     }
 
     fn boot_rom_menu(&mut self, ui: &mut egui::Ui) {
-        let chosen =
-            self.settings.boot_rom_path.is_some() || self.settings.cgb_boot_rom_path.is_some();
+        let chosen = self.settings.boot_rom_path.is_some()
+            || self.settings.cgb_boot_rom_path.is_some()
+            || self.settings.sgb_rom_path.is_some();
         if ui
             .add_enabled(
                 chosen,
                 egui::Checkbox::new(&mut self.settings.use_boot_rom, "Run boot ROM at start"),
+            )
+            .on_hover_text(
+                "Start games with the console's logo and sound: from the boot ROM files \
+                 below, and on the Super Game Boy with its startup animation (from the \
+                 SGB's SNES ROM)",
             )
             .changed()
         {

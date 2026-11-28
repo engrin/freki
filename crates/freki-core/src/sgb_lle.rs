@@ -19,6 +19,13 @@ use crate::snes::{GB_DIVIDER, Snes};
 /// Game Boy T-cycles per frame, and frames between the boot packets.
 const GB_FRAME: u32 = 70_224;
 const BOOT_PACKET_FRAMES: u32 = 4;
+/// The SGB program lets the Game Boy start twice: at about frame 110 to send its header,
+/// and at about frame 430 after the startup animation. A start after this many frames is
+/// the second.
+const INTRO_MIN_FRAMES: u64 = 250;
+/// A game whose header the SGB program refuses (no logo: homebrew, test ROMs) would wait
+/// for ever: it starts after this many frames.
+const INTRO_MAX_FRAMES: u64 = 600;
 /// Game Boy cycles collected before the SNES catches up.
 const BATCH: u32 = 64;
 
@@ -58,6 +65,11 @@ pub struct SgbLle {
     /// The SNES's sound, on its way to the output (taken over across state loads).
     #[serde(skip, default = "new_resampler")]
     out: Resampler,
+    /// Only for the SGB's startup animation: the built-in model takes over once the SNES
+    /// program lets the Game Boy go (see [`SgbLle::intro_over`]). Not in save states:
+    /// taken from the machine a state loads into.
+    #[serde(skip)]
+    intro: bool,
 }
 
 /// The SNES sound chip's 32 kHz counted in Game Boy time at [`crate::CLOCK_HZ`] (as the
@@ -89,7 +101,24 @@ impl SgbLle {
             last_ly: 0xFF,
             gb_reset: false,
             out: new_resampler(),
+            intro: false,
         }
+    }
+
+    /// Runs the SNES program only for the startup animation (see [`SgbLle::intro_over`]).
+    pub fn set_intro_only(&mut self) {
+        self.intro = true;
+    }
+
+    /// Whether this runs the startup animation only, and it is over: the game starts and
+    /// the built-in model takes over. The SGB program first lets the Game Boy send its
+    /// header, then holds it in reset through the animation and lets it start again.
+    /// Measured on the SNES clock, which save states keep.
+    pub fn intro_over(&self) -> bool {
+        let frames = self.target / (u64::from(GB_FRAME) * u64::from(GB_DIVIDER));
+        self.intro
+            && (self.phase == Phase::Running && frames >= INTRO_MIN_FRAMES
+                || frames >= INTRO_MAX_FRAMES)
     }
 
     /// After a state load into `self`: the ROM and the sound output from the machine it
@@ -97,6 +126,7 @@ impl SgbLle {
     pub fn adopt_runtime_from(&mut self, old: &mut SgbLle) {
         self.snes.bus.rom = std::mem::take(&mut old.snes.bus.rom);
         self.out = std::mem::replace(&mut old.out, new_resampler());
+        self.intro = old.intro;
     }
 
     /// Whether the SNES has its cartridge ROM (states don't carry it).

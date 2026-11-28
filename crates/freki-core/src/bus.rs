@@ -778,6 +778,9 @@ impl Bus {
         self.breaks = std::mem::take(&mut old.breaks);
         if let (Some(new), Some(old)) = (self.sgb.as_mut(), old.sgb.as_mut()) {
             new.set_sound(old.take_sound());
+            if let Some(border) = old.take_default_border() {
+                new.set_default_border(border);
+            }
             match (new.lle.as_mut(), old.lle.as_mut()) {
                 (Some(new_lle), Some(old_lle)) => new_lle.adopt_runtime_from(old_lle),
                 // A fresh Game Boy for the SNES program (it restarted the Game Boy).

@@ -94,6 +94,10 @@ pub struct Sgb {
     shown: Vec<u8>,
     #[serde(skip, default = "blank_frame")]
     frame: Vec<u16>,
+    /// The SGB program's default border, as its startup animation left the picture: shown
+    /// until the game sends a border of its own (not in save states; kept when one loads).
+    #[serde(skip)]
+    default_border: Option<Vec<u16>>,
     /// The SNES sound chip with the SGB's sound engine, if the frontend gave freki the
     /// SGB's SNES ROM (not part of save states; kept when one is loaded).
     #[serde(skip)]
@@ -142,6 +146,7 @@ impl Sgb {
             frame: blank_frame(),
             sound: None,
             lle: None,
+            default_border: None,
         };
         sgb.compose();
         sgb
@@ -162,6 +167,17 @@ impl Sgb {
 
     pub(crate) fn take_sound(&mut self) -> Option<Box<SgbSound>> {
         self.sound.take()
+    }
+
+    /// Shows the SNES picture `frame` (256 × 224, RGB555) around the Game Boy screen until
+    /// the game sends a border of its own: the SGB program's default border.
+    pub fn set_default_border(&mut self, frame: Vec<u16>) {
+        self.default_border = Some(frame);
+        self.compose();
+    }
+
+    pub(crate) fn take_default_border(&mut self) -> Option<Vec<u16>> {
+        self.default_border.take()
     }
 
     /// Runs the sound chip along with `cycles` Game Boy T-cycles.
@@ -570,6 +586,20 @@ impl Sgb {
                 };
                 self.frame[(SCREEN_Y + y) * SGB_WIDTH + SCREEN_X + x] = color;
             }
+        }
+        // The SGB program's default border while the game has sent none.
+        if let Some(border) = &self.default_border
+            && self.border_map.iter().all(|&e| e == 0)
+        {
+            for (i, (pixel, &color)) in self.frame.iter_mut().zip(border).enumerate() {
+                let (x, y) = (i % SGB_WIDTH, i / SGB_WIDTH);
+                let gb_area = (SCREEN_X..SCREEN_X + SCREEN_WIDTH).contains(&x)
+                    && (SCREEN_Y..SCREEN_Y + SCREEN_HEIGHT).contains(&y);
+                if !gb_area {
+                    *pixel = color;
+                }
+            }
+            return;
         }
         // Border: 32 × 28 tiles; colour 0 shows the backdrop (screen colour 0), and inside
         // the Game Boy screen's area lets the screen through.
